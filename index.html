@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+    <title></title>
+    <link rel="stylesheet" href="dist/reveal.css" />
+    <link rel="stylesheet" href="dist/theme/black.css" id="theme" />
+    <link rel="stylesheet" href="plugin/highlight/zenburn.css" />
+	<link rel="stylesheet" href="css/layout.css" />
+	<link rel="stylesheet" href="plugin/customcontrols/style.css">
+
+
+
+    <script defer src="dist/fontawesome/all.min.js"></script>
+
+	<script type="text/javascript">
+		var forgetPop = true;
+		function onPopState(event) {
+			if(forgetPop){
+				forgetPop = false;
+			} else {
+				parent.postMessage(event.target.location.href, "app://obsidian.md");
+			}
+        }
+		window.onpopstate = onPopState;
+		window.onmessage = event => {
+			if(event.data == "reload"){
+				window.document.location.reload();
+			}
+			forgetPop = true;
+		}
+
+		function fitElements(){
+			const itemsToFit = document.getElementsByClassName('fitText');
+			for (const item in itemsToFit) {
+				if (Object.hasOwnProperty.call(itemsToFit, item)) {
+					var element = itemsToFit[item];
+					fitElement(element,1, 1000);
+					element.classList.remove('fitText');
+				}
+			}
+		}
+
+		function fitElement(element, start, end){
+
+			let size = (end + start) / 2;
+			element.style.fontSize = `${size}px`;
+
+			if(Math.abs(start - end) < 1){
+				while(element.scrollHeight > element.offsetHeight){
+					size--;
+					element.style.fontSize = `${size}px`;
+				}
+				return;
+			}
+
+			if(element.scrollHeight > element.offsetHeight){
+				fitElement(element, start, size);
+			} else {
+				fitElement(element, size, end);
+			}		
+		}
+
+
+		document.onreadystatechange = () => {
+			fitElements();
+			if (document.readyState === 'complete') {
+				if (window.location.href.indexOf("?export") != -1){
+					parent.postMessage(event.target.location.href, "app://obsidian.md");
+				}
+				if (window.location.href.indexOf("print-pdf") != -1){
+					let stateCheck = setInterval(() => {
+						clearInterval(stateCheck);
+						window.print();
+					}, 250);
+				}
+			}
+	};
+
+
+        </script>
+  </head>
+  <body>
+    <div class="reveal">
+      <div class="slides"><section  data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+## Context Engineering for Coding Agents
+
+Adam Petržela
+</div>
+
+<aside class="notes"><ul>
+<li>What it is, why it matters, how to actually do it</li>
+<li>Based on HumanLayer&#39;s work (dex horthy, 12-factor agents)</li>
+<li>Not theory — battle-tested on 300k LOC Rust codebases</li>
+</ul>
+</aside></script></section><section ><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+# The Problem
+</div></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+> "Let's wait for models to get smarter..."
+</div>
+
+<aside class="notes"><ul>
+<li>This is the default take from most engineering leaders</li>
+<li>Stanford study: AI tools lead to rework, diminish productivity gains</li>
+<li>AI great for greenfield, often counter-productive for brownfield / complex tasks</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+- "Too much slop."
+- "Tech debt factory."
+- "Doesn't work in big repos."
+</div>
+
+<aside class="notes"><ul>
+<li>Common complaints from founders and eng leads</li>
+<li>2000-line AI PRs that nobody can review</li>
+<li>Rework cycle: shipping slop, then fixing slop from last week</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+**Models are INCREDIBLE right now.**
+
+The skill of utilizing them = **Context Engineering**
+</div>
+
+<aside class="notes"><ul>
+<li>We don&#39;t need smarter models — we need smarter usage</li>
+<li>Context engineering = getting the most out of today&#39;s models</li>
+</ul>
+</aside></script></section></section><section ><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+# Context Engineering
+</div></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+> LLMs are "**Pure Functions**"
+
+Tokens in → Tokens out
+</div>
+
+<aside class="notes"><ul>
+<li>At any given turn, a coding agent is a stateless function call</li>
+<li>Context window in, next step out</li>
+<li>The contents of your context window are the ONLY lever you have</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+<img src="Attachments/Screenshot 2026-02-13 at 10.15.45 AM.png" alt="" style="width: 600px; object-fit: fill">
+</div>
+
+<aside class="notes"><ul>
+<li>Everything is context engineering — prompt engineering, RAG, state/history, memory, structured outputs</li>
+<li>All of these are just ways to control what goes INTO the context window</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Context Engineering is
+
+...Optimizing context window for:
+
+1. **Correctness**
+2. **Completeness**
+3. **Size**
+4. **Trajectory**
+</div>
+
+<aside class="notes"><ul>
+<li>Worst things for your context: incorrect info &gt; missing info &gt; too much noise</li>
+<li>~170k tokens to work with — the LESS you use, the BETTER the results</li>
+<li>Trajectory = is the context steering the agent in the right direction?</li>
+</ul>
+</aside></script></section></section><section ><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+# Evolution
+</div></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Naive
+
+<img src="Attachments/Screenshot 2025-12-07 at 21.03.25.png" alt="" style="width: 600px; object-fit: fill">
+</div>
+
+<aside class="notes"><ul>
+<li>Shout at it until you run out of context or it gets dumb</li>
+<li>&quot;YOU&#39;RE ABSOLUTELY RIGHT, I apologize for the confusion...&quot;</li>
+<li>Context fills up with Search(), Read(), Write() noise</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Less Naive
+
+> Kill agent. Try again. Tell it what NOT to do.
+</div>
+
+<aside class="notes"><ul>
+<li>Notice agent is off track, restart with steering</li>
+<li>&quot;Use XYZ approach, because ABC approach won&#39;t work&quot;</li>
+<li>Better, but still reactive — you&#39;re always cleaning up after mistakes</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Intentional Compaction
+
+<img src="Attachments/Screenshot 2025-12-07 at 21.05.41.png" alt="" style="width: 700px; object-fit: fill">
+</div>
+
+<aside class="notes"><ul>
+<li>Don&#39;t just /compact — make it WRITE OUT a progress.md</li>
+<li>&quot;Write everything we did so far — the goal, the approach, steps done, current failure&quot;</li>
+<li>Then start fresh context with that file as input</li>
+<li>Distill noise (file searches, edit logs, test output) into structured artifacts</li>
+</ul>
+</aside></script></section></section><section ><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+# Context Engineering Workflow
+</div></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Frequent Intentional Compaction
+
+Build your **ENTIRE WORKFLOW** around context management.
+</div>
+
+<aside class="notes"><ul>
+<li>Not just compacting when you run out of space</li>
+<li>Designing every step around keeping context clean</li>
+<li>Goal: keep utilization under 40% (the &quot;smart zone&quot;)</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+<img src="Attachments/Screenshot 2025-12-07 at 21.17.47.png" alt="" style="width: 700px; object-fit: fill">
+</div>
+
+<aside class="notes"><ul>
+<li>Three phases, each with fresh context, human review checkpoints</li>
+<li>Each phase can run multiple subagents</li>
+<li>Markdown files are the connective tissue between phases</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### 0. Brainstorm
+
+> Figure out what you want to do. Research solutions online, research documentation.
+</div></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### 1. Research
+
+> Non-judgmental. No recommendations. Just facts.
+</div>
+
+<aside class="notes"><ul>
+<li>Understand the codebase, find relevant files, explore how info flows</li>
+<li>Agent dispatches subagents to search/read/summarize</li>
+<li>Output: research.md — current state of the system, relevant code paths</li>
+<li>YOU READ IT. Throw it out if it&#39;s wrong. Steer and re-run.</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### 2. Plan
+
+> Every single change. Filenames, lines, snippets. How we test it.
+</div>
+
+<aside class="notes"><ul>
+<li>Takes research.md as input</li>
+<li>Output: plan.md — exact steps, files to edit, verification for each phase</li>
+<li>YOU READ IT. This is where you catch bad approaches early.</li>
+<li>A bad line in a plan = hundreds of bad lines of code</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### 3. Implement
+
+> If the plan is good, implementation is easy.
+</div>
+
+<aside class="notes"><ul>
+<li>Takes plan.md as input, executes phase by phase</li>
+<li>As we implement, keep updating the plan, compacting progress</li>
+<li>Fresh context windows for each phase if needed</li>
+<li>This is the ONLY step that needs a git worktree</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+##### Note - Inline Compaction — Sub-Agents
+
+<img src="Attachments/Screenshot 2026-02-13 at 10.19.32 AM.png" alt="" style="width: 600px; object-fit: fill">
+</div>
+
+<aside class="notes"><ul>
+<li>Sub-agents are NOT for &quot;playing house&quot; (you&#39;re the manager, you&#39;re the expert...)</li>
+<li>Sub-agents are for CONTEXT CONTROL</li>
+<li>Fresh context window does the searching/reading/summarizing</li>
+<li>Parent agent gets a clean summary — no Glob/Grep/Read noise in main context</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### The Insight
+
+Agents are **Spec Compilers**.
+
+When compiled code is wrong — you don't fix the assembly.
+
+**You fix the source code.** Rewrite the plan. Restart.
+</div>
+
+<aside class="notes"><ul>
+<li>Implementation = compiling the spec into code</li>
+<li>If implementation goes wrong, don&#39;t patch — go back to the plan</li>
+<li>Plans and research are the &quot;source code&quot; now</li>
+</ul>
+</aside></script></section></section><section ><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+# Code Review & Alignment
+</div></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+<img src="Attachments/Screenshot 2026-02-13 at 10.24.57 AM.png" alt="" style="width: 400px; object-fit: fill">
+</div>
+
+<aside class="notes"><ul>
+<li>Blake Smith&#39;s framing: most important part of code review is mental alignment</li>
+<li>Keeping team on the same page about how code changes and why</li>
+<li>With AI shipping 2000-line PRs, this becomes impossible at the code level</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+> I can't read 2000 lines of complex code daily.
+> I **can** read 200 lines of an implementation plan.
+</div>
+
+<aside class="notes"><ul>
+<li>If plans are good — that&#39;s ENOUGH for code review</li>
+<li>We catch problems early (at research/plan level, not code level)</li>
+<li>We maintain shared system understanding</li>
+<li>Human review on research &amp; plans = highest leverage point</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Human Leverage
+
+A bad line of **code** = a bad line of code.
+
+A bad line of a **plan** = hundreds of bad lines of code.
+
+A bad line of **research** = thousands of bad lines of code.
+</div>
+
+<aside class="notes"><ul>
+<li>Focus human effort on HIGHEST LEVERAGE parts of the pipeline</li>
+<li>Reading research and plans &gt;&gt; reading code</li>
+<li>This is the core workflow transformation for AI-first teams</li>
+<li>Our intern shipped 2 PRs on day 1, 10 PRs on day 8</li>
+</ul>
+</aside></script></section></section><section ><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+Context Engineering.
+
+> Not magic prompts. **Deeply technical engineering craft.**
+</div>
+
+<aside class="notes"><ul>
+<li>This is not &quot;one magic prompt&quot; — you have to ENGAGE with the task</li>
+<li>Models are incredible today — the bottleneck is how we use them</li>
+<li>Spec-first, context-managed workflows = the difference between toy and production</li>
+</ul>
+</aside></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Sources
+
+- [Original Context Engineering Talk (YC)](https://www.youtube.com/watch?v=IS_y40zY-hc)
+- [HumanLayer — Agentic Coding + CE Prompts](https://github.com/humanlayer/humanlayer)
+</div></script></section><section data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Showcase — Power BI MCP Implementation
+</div></script></section></section><section  data-markdown><script type="text/template"><!-- .slide: class="drop" -->
+<div class="" style="position: absolute; left: 0px; top: 0px; height: 700px; width: 960px; min-height: 700px; display: flex; flex-direction: column; align-items: center; justify-content: center" absolute="true">
+
+### Thank you.
+</div></script></section></div>
+    </div>
+
+    <script src="dist/reveal.js"></script>
+
+    <script src="plugin/markdown/markdown.js"></script>
+    <script src="plugin/highlight/highlight.js"></script>
+    <script src="plugin/zoom/zoom.js"></script>
+    <script src="plugin/notes/notes.js"></script>
+    <script src="plugin/math/math.js"></script>
+	<script src="plugin/mermaid/mermaid.js"></script>
+	<script src="plugin/chart/chart.min.js"></script>
+	<script src="plugin/chart/plugin.js"></script>
+	<script src="plugin/customcontrols/plugin.js"></script>
+
+    <script>
+      function extend() {
+        var target = {};
+        for (var i = 0; i < arguments.length; i++) {
+          var source = arguments[i];
+          for (var key in source) {
+            if (source.hasOwnProperty(key)) {
+              target[key] = source[key];
+            }
+          }
+        }
+        return target;
+      }
+
+	  function isLight(color) {
+		let hex = color.replace('#', '');
+
+		// convert #fff => #ffffff
+		if(hex.length == 3){
+			hex = `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`;
+		}
+
+		const c_r = parseInt(hex.substr(0, 2), 16);
+		const c_g = parseInt(hex.substr(2, 2), 16);
+		const c_b = parseInt(hex.substr(4, 2), 16);
+		const brightness = ((c_r * 299) + (c_g * 587) + (c_b * 114)) / 1000;
+		return brightness > 155;
+	}
+
+	var bgColor = getComputedStyle(document.documentElement).getPropertyValue('--r-background-color').trim();
+	var isLight = isLight(bgColor);
+
+	if(isLight){
+		document.body.classList.add('has-light-background');
+	} else {
+		document.body.classList.add('has-dark-background');
+	}
+
+      // default options to init reveal.js
+      var defaultOptions = {
+        controls: true,
+        progress: true,
+        history: true,
+        center: true,
+        transition: 'default', // none/fade/slide/convex/concave/zoom
+        plugins: [
+          RevealMarkdown,
+          RevealHighlight,
+          RevealZoom,
+          RevealNotes,
+          RevealMath.MathJax3,
+		  RevealMermaid,
+		  RevealChart,
+		  RevealCustomControls,
+        ],
+
+
+    	allottedTime: 120 * 1000,
+
+		mathjax3: {
+			mathjax: 'plugin/math/mathjax/tex-mml-chtml.js',
+		},
+		markdown: {
+		  gfm: true,
+		  mangle: true,
+		  pedantic: false,
+		  smartLists: false,
+		  smartypants: false,
+		},
+
+		mermaid: {
+			theme: isLight ? 'default' : 'dark',
+		},
+
+		customcontrols: {
+			controls: [
+			]
+		},
+      };
+
+      // options from URL query string
+      var queryOptions = Reveal().getQueryHash() || {};
+
+      var options = extend(defaultOptions, {"width":960,"height":700,"margin":0.04,"controls":true,"progress":true,"slideNumber":false,"transition":"slide","transitionSpeed":"default"}, queryOptions);
+    </script>
+
+    <script>
+      Reveal.initialize(options);
+    </script>
+  </body>
+
+  <!-- created with Advanced Slides -->
+</html>
